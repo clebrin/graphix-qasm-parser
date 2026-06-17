@@ -307,6 +307,49 @@ class _CircuitVisitor(qasm3ParserVisitor):
         expr = self.evaluate_expression(value)
         self.env[identifier] = expr
 
+    def _decompose_gate(
+        self,
+        gate: str,
+        operands: list[int],
+        exprs: list[float],
+    ) -> list[Instruction] | None:
+        q = operands[0]
+
+        if gate in {"u3", "u", "U"}:
+            theta, phi, lam = exprs
+            return [
+                RZ(target=q, angle=rad_to_angle(phi)),
+                RY(target=q, angle=rad_to_angle(theta)),
+                RZ(target=q, angle=rad_to_angle(lam)),
+            ]
+
+        if gate == "sdg":
+            return [
+                RZ(target=q, angle=rad_to_angle(-math.pi / 2)),
+            ]
+
+        if gate == "t":
+            return [
+                RZ(target=q, angle=rad_to_angle(math.pi / 4)),
+            ]
+
+        if gate == "tdg":
+            return [
+                RZ(target=q, angle=rad_to_angle(-math.pi / 4)),
+            ]
+
+        if gate == "sx":
+            return [
+                RX(target=q, angle=rad_to_angle(math.pi / 2)),
+            ]
+
+        if gate == "sxdg":
+            return [
+                RX(target=q, angle=rad_to_angle(-math.pi / 2)),
+            ]
+
+        return None
+
     @override
     def visitGateCallStatement(self, ctx: qasm3Parser.GateCallStatementContext) -> None:  # noqa: C901, PLR0912
         gate = ctx.Identifier().getText()  # type: ignore[no-untyped-call]
@@ -361,8 +404,14 @@ class _CircuitVisitor(qasm3ParserVisitor):
             # https://openqasm.com/language/standard_library.html#rz
             instruction = RZ(target=operands[0], angle=rad_to_angle(exprs[0]))
         else:
-            msg = f"Unknown gate: {gate}"
-            raise NotImplementedError(msg)
+            decomposed = self._decompose_gate(gate, operands, exprs)
+            if decomposed is None:
+                msg = f"Unknown gate: {gate}"
+                raise NotImplementedError(msg)
+
+            self.instructions.extend(decomposed)
+            return
+
         self.instructions.append(instruction)
 
     def declare_registers(
