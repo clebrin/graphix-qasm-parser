@@ -248,3 +248,73 @@ rz(alpha) q[0];
     assert math.isclose(instruction.angle, ANGLE_PI / 4)
     with pytest.raises(StopIteration):
         next(iterator)
+
+def test_parse_decomposed_gates() -> None:
+    """Test decomposition of OpenQASM gates into Graphix instructions."""
+    s = """
+include "qelib1.inc";
+qubit q;
+
+u3(pi/2, pi/4, pi/8) q;
+sdg q;
+t q;
+tdg q;
+sx q;
+sxdg q;
+"""
+
+    parser = OpenQASMParser()
+    circuit = parser.parse_str(s)
+
+    assert circuit.width == 1
+
+    iterator = iter(circuit.instruction)
+
+    # u3(pi/2, pi/4, pi/8)
+    instruction = next(iterator)
+    assert isinstance(instruction, RZ)
+    assert instruction.target == 0
+    assert math.isclose(instruction.angle, rad_to_angle(math.pi / 4))
+
+    instruction = next(iterator)
+    assert isinstance(instruction, RY)
+    assert instruction.target == 0
+    assert math.isclose(instruction.angle, rad_to_angle(math.pi / 2))
+
+    instruction = next(iterator)
+    assert isinstance(instruction, RZ)
+    assert instruction.target == 0
+    assert math.isclose(instruction.angle, rad_to_angle(math.pi / 8))
+
+    # sdg
+    instruction = next(iterator)
+    assert isinstance(instruction, RZ)
+    assert instruction.target == 0
+    assert math.isclose(instruction.angle, rad_to_angle(-math.pi / 2))
+
+    # t
+    instruction = next(iterator)
+    assert isinstance(instruction, RZ)
+    assert instruction.target == 0
+    assert math.isclose(instruction.angle, rad_to_angle(math.pi / 4))
+
+    # tdg
+    instruction = next(iterator)
+    assert isinstance(instruction, RZ)
+    assert instruction.target == 0
+    assert math.isclose(instruction.angle, rad_to_angle(-math.pi / 4))
+
+    # sx
+    instruction = next(iterator)
+    assert isinstance(instruction, RX)
+    assert instruction.target == 0
+    assert math.isclose(instruction.angle, rad_to_angle(math.pi / 2))
+
+    # sxdg
+    instruction = next(iterator)
+    assert isinstance(instruction, RX)
+    assert instruction.target == 0
+    assert math.isclose(instruction.angle, rad_to_angle(-math.pi / 2))
+
+    with pytest.raises(StopIteration):
+        next(iterator)
