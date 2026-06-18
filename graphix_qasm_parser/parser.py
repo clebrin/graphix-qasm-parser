@@ -318,9 +318,9 @@ class _CircuitVisitor(qasm3ParserVisitor):
         if gate in {"u3", "u", "U"}:
             theta, phi, lam = exprs
             return [
-                RZ(target=q, angle=rad_to_angle(phi)),
-                RY(target=q, angle=rad_to_angle(theta)),
                 RZ(target=q, angle=rad_to_angle(lam)),
+                RY(target=q, angle=rad_to_angle(theta)),
+                RZ(target=q, angle=rad_to_angle(phi)),
             ]
 
         if gate == "sdg":
